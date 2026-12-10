@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.runtime/
+test-results/
+playwright-report/
+*.log
+/public/downloads/xingchen-qie.zip
+.env
+.env.*
+!.env.example
+*.local
+/.vscode/
+/.idea/
+.DS_Store
+Thumbs.db

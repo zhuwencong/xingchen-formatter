@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "星辰企鹅号草稿助手",
+  "version": "0.3.0",
+  "description": "将星辰排版助手的图文送入企鹅号官方编辑器，只保存草稿。",
+  "permissions": ["scripting", "tabs"],
+  "host_permissions": ["https://om.qq.com/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    { "matches": ["http://localhost/*", "http://127.0.0.1/*"], "js": ["app-bridge.js"], "run_at": "document_start", "all_frames": false },
+    { "matches": ["https://om.qq.com/*"], "js": ["progress-bridge.js"], "run_at": "document_start", "all_frames": false }
+  ],
+  "action": { "default_title": "打开星辰排版助手" }
+}
