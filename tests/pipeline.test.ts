@@ -26,6 +26,23 @@ describe('输入清理和来源结构', () => {
     expect(html).toContain('print(1)')
     expect(html).toContain('<table')
   })
+  it('从完整 HTML 页面读取文章标题和正文，去掉预览工具栏', async () => {
+    const input = '<!doctype html><html><head><title>公司介绍</title></head><body><nav><button>复制图文排版</button><p>查看预览说明</p></nav><article><p>文章正文</p><img src="https://example.com/cover.png"></article></body></html>'
+    const { title, document, sourceHtml, assets } = await importContent(input, 'html')
+    expect(title).toBe('公司介绍')
+    expect(documentToHtml(document)).toContain('文章正文')
+    expect(documentToHtml(document)).not.toMatch(/复制图文排版|查看预览说明/)
+    expect(sourceHtml).not.toMatch(/复制图文排版|查看预览说明/)
+    expect(assets.map(asset => asset.originalSrc)).toEqual(['https://example.com/cover.png'])
+  })
+  it('完整 HTML 页面有独立的正文段落时一并导入', async () => {
+    const input = '<!doctype html><html><body><p>独立导语</p><article><p>文章正文</p></article><p>附记</p></body></html>'
+    const { document } = await importContent(input, 'html')
+    const html = documentToHtml(document)
+    expect(html).toContain('独立导语')
+    expect(html).toContain('文章正文')
+    expect(html).toContain('附记')
+  })
   it('去掉脚本、事件属性、原样式，保留文字与加粗', async () => {
     const draft = await article('<script>alert(1)</script><p style="position:fixed;color:red" onclick="alert(1)">正文<strong>重点</strong><img src="javascript:alert(1)" onerror="alert(1)"></p><iframe src="https://example.com"></iframe>')
     const html = documentToHtml(draft.document)

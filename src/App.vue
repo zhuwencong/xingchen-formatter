@@ -19,6 +19,9 @@ import { copyRichText, copyText } from './core/clipboard'
 import SyncCenter from './components/SyncCenter.vue'
 import { bindSourceLayout, canUseSourceLayout, cleanSourceLayout, inspectSourceLayout, isSourceLayout } from './core/source-layout'
 
+const importFileLimitMB = { html: 25, markdown: 3 }
+const bytesPerMB = 1024 * 1024
+
 const draft = ref<ArticleDraft>(emptyDraft())
 const activePlatform = ref('wechat')
 const platform = computed(() => profiles.find(item => item.id === activePlatform.value) ?? profiles[0]!)
@@ -106,7 +109,7 @@ function pasteFormatted(event: ClipboardEvent) {
   event.preventDefault()
   const html = event.clipboardData?.getData('text/html') || ''
   if (!html) { importError.value = '这次只取得了纯文字，无法保留原排版。请从壹伴编辑后的正文区域重新复制，或选择 HTML 文件导入。'; return }
-  if (html.length > 25 * 1024 * 1024) { importError.value = '导入内容过大，请压缩图片或精简装饰后再试。'; return }
+  if (html.length > importFileLimitMB.html * bytesPerMB) { importError.value = `HTML 内容请控制在 ${importFileLimitMB.html} MB 以内。`; return }
   importText.value = html; importFiles.value = Array.from(event.clipboardData?.files || []); importError.value = ''
 }
 
@@ -249,7 +252,7 @@ async function importPastedText() {
     await flushSave()
     const next = emptyDraft()
     const separated = splitArticleTitle(result.document)
-    next.title = importMode.value === 'formatted' && importName.value.trim() ? importName.value.trim() : separated.title || importName.value
+    next.title = importMode.value === 'formatted' && importName.value.trim() ? importName.value.trim() : separated.title || result.title || importName.value
     next.author = draft.value.author; next.themeId = draft.value.themeId
     next.sourceUrl = importSource.value; next.document = separated.document; next.assets = result.assets; next.importNotes = result.notes
     if (mode === 'html' && (retainLayout.value || importMode.value === 'formatted')) {
@@ -271,9 +274,12 @@ async function onImportFile(event: Event) {
   try {
     if (/\.zip$/i.test(file.name)) { await selectDraft(await restoreArticlePackage(file)); notify('文章包已恢复为新草稿。') }
     else {
-      if (file.size > 3 * 1024 * 1024) throw new Error('文本文件请控制在 3 MB 以内。')
+      const mode = /\.html?$/i.test(file.name) ? 'html' : 'markdown'
+      const limit = importFileLimitMB[mode]
+      const fileType = mode === 'html' ? 'HTML 文件' : '文本文件'
+      if (file.size > limit * bytesPerMB) throw new Error(`${fileType}请控制在 ${limit} MB 以内。`)
       retainLayout.value = importMode.value === 'formatted'
-      importMode.value = /\.html?$/i.test(file.name) ? 'html' : 'markdown'
+      importMode.value = mode
       importFiles.value = []
       importName.value = file.name.replace(/\.[^.]+$/, '')
       importText.value = await file.text(); importError.value = ''; importOpen.value = true

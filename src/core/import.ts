@@ -66,6 +66,19 @@ export async function importContent(input: string, mode: 'html' | 'markdown', so
   const html = mode === 'markdown' ? await marked.parse(input, { gfm: true, breaks: false }) : input
   const notes: string[] = []
   const raw = htmlRoot(html)
+  const standaloneArticle = mode === 'html' && /^\s*<!doctype\s+html[\s>]/i.test(html)
+    ? raw.querySelector(':scope > article:only-of-type')
+    : null
+  let title = ''
+  // Read the article separately when the rest of the page is metadata and navigation.
+  if (standaloneArticle && Array.from(raw.childNodes).every(node => {
+    if (node === standaloneArticle || node.nodeType === Node.COMMENT_NODE) return true
+    if (node.nodeType === Node.TEXT_NODE) return !node.textContent?.trim()
+    return node instanceof Element && node.matches('base,link,meta,nav,script,style,title')
+  })) {
+    title = raw.querySelector(':scope > title')?.textContent?.trim() ?? ''
+    raw.replaceChildren(standaloneArticle)
+  }
   const unsupported = raw.querySelectorAll('iframe,video,audio,svg,math,object,embed').length
   if (unsupported) notes.push(`${unsupported} 个视频、公式或嵌入内容未导入，请对照原稿补充说明。`)
   normalizeWordLists(raw, notes)
@@ -127,5 +140,5 @@ export async function importContent(input: string, mode: 'html' | 'markdown', so
     image.setAttribute('src', '')
     image.removeAttribute('data-src')
   })
-  return { document: canonicalDocument(htmlToDocument(root.innerHTML || '<p></p>')), assets, notes: [...new Set(notes)], sourceHtml: sourceRoot.innerHTML }
+  return { title, document: canonicalDocument(htmlToDocument(root.innerHTML || '<p></p>')), assets, notes: [...new Set(notes)], sourceHtml: sourceRoot.innerHTML }
 }
