@@ -1,6 +1,23 @@
 import type { ArticleDraft } from '../types'
-import type { SyncPost, SyncTarget } from './types'
+import type { PreparedSyncPost, SyncPost, SyncTarget } from './types'
 import { htmlRoot } from '../core/sanitize'
+
+const bytesPerMB = 1024 * 1024
+const extensionBudgetMB = 60
+const qieContentLimitMB = 25
+
+export function validateSyncTransfer(legacy: PreparedSyncPost | null, qie: PreparedSyncPost | null): void {
+  if (legacy) {
+    // The extension forwards both content and html. Leave room for the message envelope.
+    const extraHtmlBytes = new TextEncoder().encode(JSON.stringify(legacy.post.content)).byteLength
+    if (legacy.bytes + extraHtmlBytes > extensionBudgetMB * bytesPerMB) {
+      throw new Error(`发给文章同步助手的图文数据超过 ${extensionBudgetMB} MB，请取消所选封面或拆分文章后重试。`)
+    }
+  }
+  if (qie && (qie.post.content.length > qieContentLimitMB * bytesPerMB || qie.bytes > extensionBudgetMB * bytesPerMB)) {
+    throw new Error('图文数据超过企鹅号扩展的接收上限，请拆分文章，或取消勾选企鹅号后同步其他平台。')
+  }
+}
 
 export function validatePlatformLimits(targets: SyncTarget[], post: SyncPost, draft: ArticleDraft): void {
   if (targets.some(target => target.id === 'douyin')) {

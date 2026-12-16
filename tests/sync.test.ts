@@ -5,6 +5,7 @@ import { htmlToDocument } from '../src/core/editor'
 import { qie } from '../src/profiles/qie'
 import { assetFromFile } from '../src/core/images'
 import { prepareSyncPost } from '../src/sync/prepare'
+import { validateSyncTransfer } from '../src/sync/preflight'
 import { checkTargetAccount, checkTargetAccounts, interpretUpdate, sendDraftBatch } from '../src/sync/bridge'
 import { hasDraftIdentity, officialDraftUrl, redactDraftUrl, syncTargets } from '../src/sync/targets'
 import { existingDelivery, recentSyncRuns, reserveSyncRun, saveSyncRun } from '../src/sync/history'
@@ -64,6 +65,16 @@ describe('同步内容准备', () => {
     const result = await prepareSyncPost(draft, '', { profile: qie, requireFiles: true })
     expect(result.post.content).not.toMatch(/<table|<pre|<code/)
     expect(result.post.content).toContain('const a = 1')
+    expect(result.post.markdown).toBe('')
+  })
+  it('按插件实际转发的图文大小预检，允许超过旧 25 MB 限制的任务', () => {
+    const prepare = (sizeMB: number) => {
+      const body = 'x'.repeat(sizeMB * 1024 * 1024)
+      const transfer = { ...post, content: body, markdown: body }
+      return { post: transfer, bytes: Buffer.byteLength(JSON.stringify(transfer)), fingerprint: '', imageCount: 0 }
+    }
+    expect(() => validateSyncTransfer(prepare(17), null)).not.toThrow()
+    expect(() => validateSyncTransfer(prepare(21), null)).toThrow('超过 60 MB')
   })
 })
 

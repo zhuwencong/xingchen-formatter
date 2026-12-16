@@ -13,7 +13,7 @@ import { draftSnapshot } from '../core/storage'
 import { usedAssets } from '../core/images'
 import { characterCount } from '../core/check'
 import { configuredSiteAccounts, rememberSiteTargets, savedSiteTargets } from '../sync/sites'
-import { validatePlatformLimits } from '../sync/preflight'
+import { validatePlatformLimits, validateSyncTransfer } from '../sync/preflight'
 import { buildStaticBlogPackage } from '../core/static-blog'
 import { downloadBlob, safeFilename } from '../core/export'
 import { httpUrl } from '../core/sanitize'
@@ -206,7 +206,9 @@ async function startSync() {
     notice.value = '正在准备正文和实际图片文件…'
     const prepared = await prepareSyncPost(snapshot, coverId.value)
     const sitePrepared = hasSites ? await prepareSyncPost(snapshot, coverId.value, { imageMode: 'public' }) : null
+    const legacyPrepared = legacy.length ? sitePrepared ?? prepared : null
     const qiePrepared = hasQie ? await prepareSyncPost(snapshot, '', { profile: qie, requireFiles: true, maxImages: 12 }) : null
+    validateSyncTransfer(legacyPrepared, qiePrepared)
     validatePlatformLimits(chosenTargets, prepared.post, snapshot)
     const fingerprintFor = (id: string) => chosenTargets.find(target => target.id === id)?.provider === 'wechatsync-cms' ? sitePrepared!.fingerprint : prepared.fingerprint
     const previousRuns = await recentSyncRuns(snapshot.id)
@@ -233,8 +235,8 @@ async function startSync() {
     // Independent providers keep their own result; a failure cannot erase another saved draft.
     await Promise.all([
       (async () => {
-        if (!api || !legacy.length) return
-        try { (await sendDraftBatch(api, legacy, legacy.map(target => current.find(state => state.targetId === target.id)!.account!), sitePrepared?.post || prepared.post, accept)).forEach(accept) }
+        if (!api || !legacyPrepared) return
+        try { (await sendDraftBatch(api, legacy, legacy.map(target => current.find(state => state.targetId === target.id)!.account!), legacyPrepared.post, accept)).forEach(accept) }
         catch { legacy.forEach(target => accept({ ...run.results.find(result => result.targetId === target.id)!, status: 'unknown', message: '同步助手未确认结果，请先在官网核对。', updatedAt: Date.now() })) }
       })(),
       (async () => { if (qiePrepared) accept(await sendQieDraft(current.find(state => state.targetId === 'qie')!.account!, qiePrepared.post, accept)) })(),

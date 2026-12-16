@@ -7,7 +7,6 @@ import { renderArticle } from '../core/render'
 import { wechat } from '../profiles/wechat'
 
 const imageBudget = 16 * 1024 * 1024
-const messageBudget = 25 * 1024 * 1024
 
 async function blobDataUrl(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer())
@@ -46,9 +45,9 @@ export async function prepareSyncPost(draft: ArticleDraft, coverId = '', options
   const cover = assets.find(asset => asset.id === coverId)
   if (coverId && !cover) throw new Error('所选封面已不在正文中，请重新选择封面。')
   const thumb = cover ? encoded[cover.id] || httpUrl(cover.publishedSrc) || httpUrl(cover.originalSrc) || '' : ''
-  const post = { title, content: output.html, markdown: output.markdown, thumb, draftOnly: true as const, isAutoPublish: false as const }
+  const markdown = options.profile?.id === 'qie' ? '' : output.markdown
+  const post = { title, content: output.html, markdown, thumb, draftOnly: true as const, isAutoPublish: false as const }
   const bytes = new TextEncoder().encode(JSON.stringify(post)).byteLength
-  if (bytes > messageBudget) throw new Error('正文与图片的传输数据超过 25 MB，请压缩图片后重试。')
   // Hash actual content and image bytes, not generated IDs or page-lifetime URLs.
   if (!crypto.subtle) throw new Error('请使用本机地址或 HTTPS 页面进行同步。')
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({ title, html: output.html, thumb })))
